@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: onceonly-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: onceonly
+      POSTGRES_PASSWORD: onceonly
+      POSTGRES_DB: onceonly
+    ports:
+      # 5434 on the host so it doesn't clash with a locally installed Postgres on 5432
+      - '5434:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U onceonly -d onceonly']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  be:
+    build: ./Backend
+    container_name: onceonly-be
+    restart: unless-stopped
+    env_file: ./Backend/.env
+    environment:
+      NODE_ENV: production
+      # Inside the compose network Postgres is reachable by service name
+      DATABASE_URL: postgres://onceonly:onceonly@postgres:5432/onceonly
+    ports:
+      - '4000:4000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

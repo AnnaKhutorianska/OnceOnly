@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+.next/
+out/
+*.tsbuildinfo
+
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+.DS_Store
+
+# Agent skills (installed locally)
+.agents/skills/
+.claude/skills/
+skills-lock.json
