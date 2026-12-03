@@ -17,3 +17,6 @@ out/
 .agents/skills/
 .claude/skills/
 skills-lock.json
+
+# Local planning notes
+PLAN.md
