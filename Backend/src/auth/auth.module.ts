@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule, type JwtSignOptions } from '@nestjs/jwt';
+
 import type { Env } from '../config/env.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DrizzleModule } from '@nestjs/drizzle';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+
 import type { Env } from '../config/env.js';
 import * as schema from './schema.js';
 

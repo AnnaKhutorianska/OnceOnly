@@ -7,3 +7,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Code style
+
+- Use arrow functions for components, helpers and callbacks: `export const Foo = () => {}`, not `function Foo() {}`. Next.js special files use `const Page = () => {}; export default Page;`. Enforced by ESLint (`func-style`, `prefer-arrow-callback`); object and class method shorthand is still fine.
+
+Do not add extra comments. Code should explain itself through names and structure. Only comment when the reason is not obvious from the code (a workaround, a security or framework constraint). Never add comments that restate what the code does, mark what was changed, or reference plan steps.

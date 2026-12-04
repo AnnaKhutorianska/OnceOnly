@@ -8,10 +8,12 @@ import {
 } from "@mantine/core";
 import { IconMoon, IconSun } from "@tabler/icons-react";
 
-export function ThemeToggle() {
+export const ThemeToggle = () => {
   const { setColorScheme } = useMantineColorScheme();
   // Resolves "auto" to the actual light/dark value; read only on click, so SSR markup stays stable.
-  const computed = useComputedColorScheme("light", { getInitialValueInEffect: true });
+  const computed = useComputedColorScheme("light", {
+    getInitialValueInEffect: true,
+  });
 
   return (
     <ActionIcon
@@ -29,4 +31,4 @@ export function ThemeToggle() {
       </Box>
     </ActionIcon>
   );
-}
+};

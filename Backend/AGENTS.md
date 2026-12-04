@@ -30,3 +30,11 @@ Nest's packages are ESM only, and this project is ESM too: relative imports end 
 In this project, `src/main.ts` creates the app (global prefix `/api`) and listens on `PORT` (4000 by default), `src/app.module.ts` is the root module, `src/config/env.ts` validates the environment with Zod, and `src/db/` holds the Drizzle schema and module (migrations in `drizzle/`, via `pnpm db:generate` / `pnpm db:migrate`). Unit tests sit beside the code as `*.spec.ts`; Vitest runs them (`pnpm test`).
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
+
+## Code style
+
+Use arrow functions for top-level functions, helpers and callbacks: `export const foo = () => {}`, not `function foo() {}`. Enforced by oxlint (`func-style`, `prefer-arrow-callback` in `.oxlintrc.json`). Class methods (controllers, services, guards) and object method shorthand stay as they are.
+
+Classes injected through a constructor (`constructor(private readonly jwt: JwtService)`) must be imported as values, not with `import type`: `emitDecoratorMetadata` needs the runtime reference for DI. That is why `consistent-type-imports` is not enabled here.
+
+Do not add extra comments. Code should explain itself through names and structure. Only comment when the reason is not obvious from the code (a workaround, a security or framework constraint). Never add comments that restate what the code does, mark what was changed, or reference plan steps.

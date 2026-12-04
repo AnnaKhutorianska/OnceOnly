@@ -9,6 +9,6 @@ export const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
-export function validateEnv(raw: Record<string, unknown>): Env {
+export const validateEnv = (raw: Record<string, unknown>): Env => {
   return envSchema.parse(raw);
-}
+};

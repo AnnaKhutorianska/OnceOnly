@@ -1,11 +1,12 @@
 import {
-  type CanActivate,
-  type ExecutionContext,
   Injectable,
   UnauthorizedException,
+  type CanActivate,
+  type ExecutionContext,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+
 import type { JwtPayload } from './jwt-payload.js';
 
 /** Verifies `Authorization: Bearer <jwt>` and attaches the payload to `request.user`. */

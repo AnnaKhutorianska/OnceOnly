@@ -1,4 +1,13 @@
-import { createTheme, rem, type MantineColorsTuple } from "@mantine/core";
+import {
+  Button,
+  Card,
+  createTheme,
+  Paper,
+  PasswordInput,
+  rem,
+  TextInput,
+  type MantineColorsTuple,
+} from "@mantine/core";
 
 const brand: MantineColorsTuple = [
   "#eef1ff",
@@ -69,5 +78,23 @@ export const theme = createTheme({
     md: rem(16),
     lg: rem(24),
     xl: rem(32),
+  },
+
+  components: {
+    Button: Button.extend({
+      defaultProps: { size: "md" },
+    }),
+    TextInput: TextInput.extend({
+      defaultProps: { size: "md" },
+    }),
+    PasswordInput: PasswordInput.extend({
+      defaultProps: { size: "md" },
+    }),
+    Paper: Paper.extend({
+      defaultProps: { p: "lg", shadow: "sm", withBorder: true },
+    }),
+    Card: Card.extend({
+      defaultProps: { padding: "lg", shadow: "sm", withBorder: true },
+    }),
   },
 });

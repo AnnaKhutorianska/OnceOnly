@@ -2,10 +2,13 @@ import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
 import "./globals.css";
 
-import type { Metadata } from "next";
 import { ColorSchemeScript, mantineHtmlProps } from "@mantine/core";
-import { Providers } from "./providers";
+import type { Metadata } from "next";
+
+import { AppLayout } from "@/components/AppLayout/AppLayout";
 import { inter, jetbrainsMono } from "@/theme/fonts";
+
+import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "OnceOnly — share a secret once",
@@ -13,7 +16,7 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+const RootLayout = ({ children }: LayoutProps<"/">) => {
   return (
     <html
       lang="en"
@@ -24,8 +27,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ColorSchemeScript defaultColorScheme="auto" />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          <AppLayout>{children}</AppLayout>
+        </Providers>
       </body>
     </html>
   );
-}
+};
+
+export default RootLayout;
