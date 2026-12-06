@@ -2,13 +2,16 @@ import {
   Button,
   Card,
   Container,
-  Paper,
+  Group,
   PasswordInput,
   Stack,
   Text,
   TextInput,
   Title,
 } from "@mantine/core";
+
+import { PageCard } from "@/components/PageCard";
+import { StatusBadge } from "@/components/StatusBadge";
 
 const HomePage = () => {
   return (
@@ -17,18 +20,17 @@ const HomePage = () => {
       <Text c="dimmed">Share a secret that self-destructs after one view.</Text>
 
       <Stack mt="xl" gap="lg">
-        <Paper>
-          <Stack>
-            <TextInput label="Email" placeholder="you@example.com" />
-            <PasswordInput label="Password" placeholder="••••••••" />
-            <Button>Sign in</Button>
-          </Stack>
-        </Paper>
+        <PageCard title="Sign in" description="Use your OnceOnly account.">
+          <TextInput label="Email" placeholder="you@example.com" />
+          <PasswordInput label="Password" placeholder="••••••••" />
+          <Button fullWidth>Sign in</Button>
+        </PageCard>
         <Card>
-          <Text fw={600}>Card</Text>
-          <Text c="dimmed" size="sm">
-            Uses the default padding, shadow and border from the theme.
-          </Text>
+          <Group gap="xs">
+            <StatusBadge status="pending" />
+            <StatusBadge status="read" />
+            <StatusBadge status="expired" />
+          </Group>
         </Card>
       </Stack>
     </Container>
