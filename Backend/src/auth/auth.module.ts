@@ -4,6 +4,7 @@ import { JwtModule, type JwtSignOptions } from '@nestjs/jwt';
 
 import type { Env } from '../config/env.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
+import { PasswordService } from './password.service.js';
 
 /**
  * JWT setup. `JwtService` (sign/verify) and `JwtAuthGuard` are available app-wide.
@@ -26,7 +27,7 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
       }),
     }),
   ],
-  providers: [JwtAuthGuard],
-  exports: [JwtModule, JwtAuthGuard],
+  providers: [JwtAuthGuard, PasswordService],
+  exports: [JwtModule, JwtAuthGuard, PasswordService],
 })
 export class AuthModule {}
