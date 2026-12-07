@@ -16,6 +16,8 @@ out/
 # Agent skills (installed locally)
 .agents/skills/
 .claude/skills/
+Backend/.claude/skills/
+Frontend/.claude/skills/
 skills-lock.json
 
 # Local planning notes
