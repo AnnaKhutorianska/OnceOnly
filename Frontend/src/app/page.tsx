@@ -10,6 +10,7 @@ import {
   Title,
 } from "@mantine/core";
 
+import { CopyField } from "@/components/CopyField";
 import { PageCard } from "@/components/PageCard";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -26,11 +27,14 @@ const HomePage = () => {
           <Button fullWidth>Sign in</Button>
         </PageCard>
         <Card>
-          <Group gap="xs">
-            <StatusBadge status="pending" />
-            <StatusBadge status="read" />
-            <StatusBadge status="expired" />
-          </Group>
+          <Stack>
+            <Group gap="xs">
+              <StatusBadge status="pending" />
+              <StatusBadge status="read" />
+              <StatusBadge status="expired" />
+            </Group>
+            <CopyField label="Secret" value="correct-horse-battery-staple" />
+          </Stack>
         </Card>
       </Stack>
     </Container>
