@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule, type JwtSignOptions } from '@nestjs/jwt';
 
 import type { Env } from '../config/env.js';
+import { UsersModule } from '../users/users.module.js';
+import { AuthController } from './auth.controller.js';
+import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { PasswordService } from './password.service.js';
 
@@ -13,6 +16,7 @@ import { PasswordService } from './password.service.js';
 @Global()
 @Module({
   imports: [
+    UsersModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
@@ -27,7 +31,8 @@ import { PasswordService } from './password.service.js';
       }),
     }),
   ],
-  providers: [JwtAuthGuard, PasswordService],
+  controllers: [AuthController],
+  providers: [JwtAuthGuard, PasswordService, AuthService],
   exports: [JwtModule, JwtAuthGuard, PasswordService],
 })
 export class AuthModule {}

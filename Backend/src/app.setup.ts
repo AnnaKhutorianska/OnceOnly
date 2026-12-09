@@ -1,4 +1,7 @@
-import type { INestApplication } from '@nestjs/common';
+import {
+  StandardSchemaValidationPipe,
+  type INestApplication,
+} from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 
 export type AppSetupOptions = {
@@ -11,6 +14,7 @@ export const configureApp = (
 ) => {
   app.setGlobalPrefix('api');
   app.use(cookieParser());
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableCors({
     // An explicit origin, never `true`: with credentials, a reflected origin lets any site call the API as the user.
     origin: [appUrl],
