@@ -14,6 +14,15 @@ export class UsersRepository {
     return created;
   }
 
+  async findById(id: string): Promise<User | null> {
+    const [user] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+    return user ?? null;
+  }
+
   async findByEmail(email: string): Promise<User | null> {
     const [user] = await this.db
       .select()

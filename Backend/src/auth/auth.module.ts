@@ -11,7 +11,7 @@ import { PasswordService } from './password.service.js';
 
 /**
  * JWT setup. `JwtService` (sign/verify) and `JwtAuthGuard` are available app-wide.
- * Protect a route with `@UseGuards(JwtAuthGuard)`; read the payload via `@CurrentUser()`.
+ * Protect a route with `@UseGuards(JwtAuthGuard)`; read the user via `@CurrentUser()`.
  */
 @Global()
 @Module({
