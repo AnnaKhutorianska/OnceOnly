@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule, type JwtSignOptions } from '@nestjs/jwt';
+import { JwtModule } from '@nestjs/jwt';
 
 import type { Env } from '../config/env.js';
 import { UsersModule } from '../users/users.module.js';
@@ -23,9 +23,7 @@ import { PasswordService } from './password.service.js';
         secret: config.get('JWT_SECRET', { infer: true }),
         signOptions: {
           algorithm: 'HS256',
-          expiresIn: config.get('JWT_EXPIRES_IN', {
-            infer: true,
-          }) as JwtSignOptions['expiresIn'],
+          expiresIn: config.get('JWT_EXPIRES_IN', { infer: true }),
         },
         verifyOptions: { algorithms: ['HS256'] },
       }),

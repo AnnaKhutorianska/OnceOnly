@@ -1,16 +1,28 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 
 import { isUniqueViolation } from '../db/errors.js';
 import { toUserResponse, type UserResponse } from '../users/user.response.js';
 import { UsersRepository } from '../users/users.repository.js';
-import type { RegisterBody } from './auth.schemas.js';
+import type { LoginBody, RegisterBody } from './auth.schemas.js';
+import type { JwtPayload } from './jwt-payload.js';
 import { PasswordService } from './password.service.js';
+
+export type LoginResult = {
+  user: UserResponse;
+  token: string;
+};
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly users: UsersRepository,
     private readonly passwords: PasswordService,
+    private readonly jwt: JwtService,
   ) {}
 
   async register({
@@ -35,5 +47,21 @@ export class AuthService {
       }
       throw error;
     }
+  }
+
+  async login({ email, password }: LoginBody): Promise<LoginResult> {
+    const user = await this.users.findByEmail(email);
+    const valid = await this.passwords.verify(
+      password,
+      user && { hash: user.passwordHash, salt: user.passwordSalt },
+    );
+    if (!user || !valid) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    const payload: JwtPayload = { sub: user.id };
+    return {
+      user: toUserResponse(user),
+      token: await this.jwt.signAsync(payload),
+    };
   }
 }

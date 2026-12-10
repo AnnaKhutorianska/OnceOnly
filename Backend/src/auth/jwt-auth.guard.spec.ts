@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
-const secret = 'test-secret-test-secret-test-secret!!';
+const secret = process.env.JWT_SECRET;
 const jwt = new JwtService({ secret, signOptions: { expiresIn: '1m' } });
 const guard = new JwtAuthGuard(jwt);
 
