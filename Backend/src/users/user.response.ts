@@ -13,3 +13,11 @@ export const toUserResponse = (user: User): UserResponse => ({
   displayName: user.displayName,
   createdAt: user.createdAt.toISOString(),
 });
+
+export type UserSummary = Pick<UserResponse, 'id' | 'email' | 'displayName'>;
+
+export const toUserSummary = (user: User): UserSummary => ({
+  id: user.id,
+  email: user.email,
+  displayName: user.displayName,
+});
