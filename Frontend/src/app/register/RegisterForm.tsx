@@ -6,7 +6,8 @@ import { useFormik } from "formik";
 import { useRouter } from "next/navigation";
 import * as Yup from "yup";
 
-import { login, register } from "@/api/auth";
+import { register } from "@/api/auth";
+import { useAuth } from "@/auth/AuthProvider";
 import { isApiError } from "@/lib/api";
 import { formErrorMessage } from "@/lib/form-error";
 import { notify } from "@/lib/notify";
@@ -46,6 +47,7 @@ const schema = Yup.object({
 
 export const RegisterForm = () => {
   const router = useRouter();
+  const { login } = useAuth();
 
   const form = useFormik<RegisterValues>({
     initialValues: {

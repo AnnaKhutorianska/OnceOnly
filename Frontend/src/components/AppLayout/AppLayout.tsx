@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 import { MobileNavLinks, NavLinks, OnRouteChange } from "./NavLinks";
+import { UserMenu } from "./UserMenu";
 
 export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const [navOpened, { toggle: toggleNav, close: closeNav }] = useDisclosure();
@@ -44,7 +45,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
             </Group>
 
             <Group gap="sm" wrap="nowrap">
-              <Box data-slot="user-menu" />
+              <UserMenu />
               <ThemeToggle />
               <Burger
                 opened={navOpened}

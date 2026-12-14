@@ -6,7 +6,8 @@ import { useFormik } from "formik";
 import { useRouter } from "next/navigation";
 import * as Yup from "yup";
 
-import { login, type LoginInput } from "@/api/auth";
+import type { LoginInput } from "@/api/auth";
+import { useAuth } from "@/auth/AuthProvider";
 import { formErrorMessage } from "@/lib/form-error";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 
@@ -20,6 +21,7 @@ const schema = Yup.object({
 
 export const LoginForm = () => {
   const router = useRouter();
+  const { login } = useAuth();
 
   const form = useFormik<LoginInput>({
     initialValues: { email: "", password: "" },
