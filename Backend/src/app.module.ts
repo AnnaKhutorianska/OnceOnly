@@ -6,6 +6,7 @@ import { validateEnv } from './config/env.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthController } from './health/health.controller.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
+import { SecretsModule } from './secrets/secrets.module.js';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { RateLimitModule } from './rate-limit/rate-limit.module.js';
     DatabaseModule,
     RateLimitModule,
     AuthModule,
+    SecretsModule,
   ],
   controllers: [HealthController],
 })

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 import type { Database } from '../db/database.module.js';
 import { users, type NewUser, type User } from '../db/schema.js';
@@ -30,5 +30,14 @@ export class UsersRepository {
       .where(eq(users.email, email))
       .limit(1);
     return user ?? null;
+  }
+
+  async findExistingIds(ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(inArray(users.id, ids));
+    return rows.map((row) => row.id);
   }
 }
