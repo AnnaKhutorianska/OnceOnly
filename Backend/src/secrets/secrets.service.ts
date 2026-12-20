@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  ForbiddenException,
+  GoneException,
   Injectable,
+  NotFoundException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,6 +26,57 @@ export type UploadedSecretFile = Pick<
 type SecretContent = Pick<NewSecret, 'kind' | 'fileName' | 'mimeType'> & {
   plaintext: Buffer;
 };
+
+export type InboxItem = {
+  id: string;
+  kind: 'text' | 'file';
+  fileName: string | null;
+  sizeBytes: number;
+  sentAt: string;
+  expiresAt: string;
+  requiresPassphrase: boolean;
+  sender: { id: string; email: string; displayName: string };
+};
+
+export type RecipientStatus = 'pending' | 'read' | 'expired';
+
+export type SentItem = Omit<InboxItem, 'sender'> & {
+  recipients: Array<{
+    id: string;
+    email: string;
+    displayName: string;
+    status: RecipientStatus;
+    readAt: string | null;
+  }>;
+};
+
+const GONE_MESSAGE = 'This secret was already opened or has expired';
+
+type InboxRow = Awaited<ReturnType<SecretsRepository['findInbox']>>[number];
+
+const toInboxItem = (row: InboxRow): InboxItem => ({
+  id: row.id,
+  kind: row.kind,
+  fileName: row.fileName,
+  sizeBytes: row.sizeBytes,
+  sentAt: row.createdAt.toISOString(),
+  expiresAt: row.expiresAt.toISOString(),
+  requiresPassphrase: row.hasPassphrase,
+  sender: row.sender,
+});
+
+const recipientStatus = (
+  readAt: Date | null,
+  secret: { expiresAt: Date; purgedAt: Date | null },
+  now: Date,
+): RecipientStatus => {
+  if (readAt) return 'read';
+  return secret.purgedAt || secret.expiresAt <= now ? 'expired' : 'pending';
+};
+
+export type RevealedSecret =
+  | { kind: 'text'; text: string }
+  | { kind: 'file'; fileName: string; mimeType: string; content: Buffer };
 
 export type CreatedSecret = {
   id: string;
@@ -75,6 +129,86 @@ export class SecretsService {
       recipients,
     );
     return { id, expiresAt: expiresAt.toISOString() };
+  }
+
+  async inbox(userId: string): Promise<InboxItem[]> {
+    const rows = await this.secrets.findInbox(userId);
+    return rows.map(toInboxItem);
+  }
+
+  /** The same 404 for every reason, so nobody learns whether a secret exists. */
+  async metadata(userId: string, secretId: string): Promise<InboxItem> {
+    const [row] = await this.secrets.findInbox(userId, secretId);
+    if (!row) {
+      throw new NotFoundException('Secret not found');
+    }
+    return toInboxItem(row);
+  }
+
+  async sent(ownerId: string): Promise<SentItem[]> {
+    const sent = await this.secrets.findSentBy(ownerId);
+    const recipients = await this.secrets.findRecipientsOf(
+      sent.map((secret) => secret.id),
+    );
+    const now = new Date();
+    return sent.map((secret) => ({
+      id: secret.id,
+      kind: secret.kind,
+      fileName: secret.fileName,
+      sizeBytes: secret.sizeBytes,
+      sentAt: secret.createdAt.toISOString(),
+      expiresAt: secret.expiresAt.toISOString(),
+      requiresPassphrase: secret.hasPassphrase,
+      recipients: recipients
+        .filter((recipient) => recipient.secretId === secret.id)
+        .map(({ readAt, user }) => ({
+          ...user,
+          status: recipientStatus(readAt, secret, now),
+          readAt: readAt?.toISOString() ?? null,
+        })),
+    }));
+  }
+
+  async reveal(userId: string, secretId: string): Promise<RevealedSecret> {
+    return this.secrets.revealTransaction(async (tx) => {
+      const locked = await tx.lock(secretId, userId);
+      if (!locked) {
+        throw new NotFoundException('Secret not found');
+      }
+      const { secret, recipient } = locked;
+      if (
+        recipient.readAt ||
+        !secret.ciphertext ||
+        secret.expiresAt.getTime() <= Date.now()
+      ) {
+        throw new GoneException(GONE_MESSAGE);
+      }
+      if (secret.passphraseHash) {
+        throw new ForbiddenException('This secret needs a passphrase');
+      }
+      if (!(await tx.markRead(secretId, userId))) {
+        throw new GoneException(GONE_MESSAGE);
+      }
+      // Decrypting inside the transaction rolls back read_at if it fails, so a server fault doesn't burn the only view.
+      const plaintext = this.crypto.decrypt(
+        {
+          ciphertext: secret.ciphertext,
+          iv: secret.iv,
+          authTag: secret.authTag,
+        },
+        Buffer.from(secret.id),
+      );
+      await tx.purgeIfAllRead(secretId);
+      if (secret.kind === 'file') {
+        return {
+          kind: 'file',
+          fileName: secret.fileName!,
+          mimeType: secret.mimeType!,
+          content: plaintext,
+        };
+      }
+      return { kind: 'text', text: plaintext.toString('utf8') };
+    });
   }
 
   private async passphraseProtection(
