@@ -169,8 +169,12 @@ export class SecretsService {
     }));
   }
 
-  async reveal(userId: string, secretId: string): Promise<RevealedSecret> {
-    return this.secrets.revealTransaction(async (tx) => {
+  async reveal(
+    userId: string,
+    secretId: string,
+    passphrase?: string,
+  ): Promise<RevealedSecret> {
+    const outcome = await this.secrets.revealTransaction(async (tx) => {
       const locked = await tx.lock(secretId, userId);
       if (!locked) {
         throw new NotFoundException('Secret not found');
@@ -183,8 +187,33 @@ export class SecretsService {
       ) {
         throw new GoneException(GONE_MESSAGE);
       }
-      if (secret.passphraseHash) {
-        throw new ForbiddenException('This secret needs a passphrase');
+      if (secret.passphraseHash && secret.passphraseSalt) {
+        if (passphrase === undefined) {
+          throw new ForbiddenException({
+            message: 'This secret needs a passphrase',
+            attemptsLeft: secret.maxAttempts - recipient.failedAttempts,
+          });
+        }
+        const correct = await this.passwords.verify(passphrase, {
+          hash: secret.passphraseHash,
+          salt: secret.passphraseSalt,
+        });
+        if (!correct) {
+          const failedAttempts = recipient.failedAttempts + 1;
+          const lockedOut = failedAttempts >= secret.maxAttempts;
+          await tx.recordFailedAttempt(
+            secretId,
+            userId,
+            failedAttempts,
+            lockedOut,
+          );
+          if (lockedOut) await tx.purgeIfAllRead(secretId);
+          // Returned, not thrown: throwing would roll back the count and allow unlimited guesses.
+          return {
+            status: 'wrong-passphrase',
+            attemptsLeft: secret.maxAttempts - failedAttempts,
+          } as const;
+        }
       }
       if (!(await tx.markRead(secretId, userId))) {
         throw new GoneException(GONE_MESSAGE);
@@ -199,16 +228,28 @@ export class SecretsService {
         Buffer.from(secret.id),
       );
       await tx.purgeIfAllRead(secretId);
-      if (secret.kind === 'file') {
-        return {
-          kind: 'file',
-          fileName: secret.fileName!,
-          mimeType: secret.mimeType!,
-          content: plaintext,
-        };
-      }
-      return { kind: 'text', text: plaintext.toString('utf8') };
+      const revealed: RevealedSecret =
+        secret.kind === 'file'
+          ? {
+              kind: 'file',
+              fileName: secret.fileName!,
+              mimeType: secret.mimeType!,
+              content: plaintext,
+            }
+          : { kind: 'text', text: plaintext.toString('utf8') };
+      return { status: 'revealed', revealed } as const;
     });
+
+    if (outcome.status === 'wrong-passphrase') {
+      throw new ForbiddenException({
+        message:
+          outcome.attemptsLeft > 0
+            ? 'Wrong passphrase'
+            : 'Too many wrong passphrases. This secret is no longer available to you.',
+        attemptsLeft: outcome.attemptsLeft,
+      });
+    }
+    return outcome.revealed;
   }
 
   private async passphraseProtection(

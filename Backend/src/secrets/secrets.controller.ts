@@ -21,7 +21,9 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import type { UserResponse } from '../users/user.response.js';
 import {
   createSecretSchema,
+  revealSecretSchema,
   type CreateSecretBody,
+  type RevealSecretBody,
 } from './secrets.schemas.js';
 import { SecretsService } from './secrets.service.js';
 
@@ -68,9 +70,10 @@ export class SecretsController {
   async reveal(
     @CurrentUser() user: UserResponse,
     @Param('id', secretIdPipe) id: string,
+    @Body({ schema: revealSecretSchema }) { passphrase }: RevealSecretBody,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const revealed = await this.secrets.reveal(user.id, id);
+    const revealed = await this.secrets.reveal(user.id, id, passphrase);
     if (revealed.kind === 'text') {
       return { text: revealed.text };
     }

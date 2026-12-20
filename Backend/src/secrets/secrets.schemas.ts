@@ -51,3 +51,13 @@ export const createSecretSchema = z.object({
 });
 
 export type CreateSecretBody = z.infer<typeof createSecretSchema>;
+
+// A reveal without a passphrase may have no body at all.
+export const revealSecretSchema = z.preprocess(
+  (body) => body ?? {},
+  z.object({
+    passphrase: z.string().max(PASSPHRASE_MAX_LENGTH).optional(),
+  }),
+);
+
+export type RevealSecretBody = z.infer<typeof revealSecretSchema>;

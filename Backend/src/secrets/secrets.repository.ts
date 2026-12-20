@@ -147,6 +147,24 @@ export class RevealTransaction {
     return updated.length === 1;
   }
 
+  /** Counts a wrong passphrase; at the limit, burns this recipient's copy. */
+  async recordFailedAttempt(
+    secretId: string,
+    userId: string,
+    failedAttempts: number,
+    lockOut: boolean,
+  ): Promise<void> {
+    await this.tx
+      .update(secretRecipients)
+      .set({ failedAttempts, ...(lockOut ? { readAt: sql`now()` } : {}) })
+      .where(
+        and(
+          eq(secretRecipients.secretId, secretId),
+          eq(secretRecipients.userId, userId),
+        ),
+      );
+  }
+
   /** Deletes the ciphertext once no recipient has an unread copy left. */
   async purgeIfAllRead(secretId: string): Promise<boolean> {
     const purged = await this.tx

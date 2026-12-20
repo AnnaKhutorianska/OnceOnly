@@ -118,19 +118,6 @@ describe('POST /api/secrets/:id/reveal (e2e)', () => {
     await reveal(bob, id).expect(410);
   });
 
-  it('refuses a passphrase secret for now without burning it', async () => {
-    const id = (
-      await send([bob])
-        .field('text', SECRET_TEXT)
-        .field('passphrase', 'open sesame')
-        .expect(201)
-    ).body.id as string;
-
-    await reveal(bob, id).expect(403);
-
-    expect(await readAtOf(id, bob)).toBeNull();
-  });
-
   describe('a file secret', () => {
     const binary = (req: request.Test) =>
       req.buffer(true).parse((res, done) => {
@@ -280,6 +267,127 @@ describe('POST /api/secrets/:id/reveal (e2e)', () => {
       await reveal(bob, id).expect(500);
 
       expect((await stored(id)).purgedAt).toBeNull();
+    });
+  });
+
+  describe('with a passphrase', () => {
+    const PASSPHRASE = 'open sesame';
+    const sendProtected = async (to: TestUser[], maxAttempts = 3) =>
+      (
+        await send(to)
+          .field('text', SECRET_TEXT)
+          .field('passphrase', PASSPHRASE)
+          .field('maxAttempts', String(maxAttempts))
+          .expect(201)
+      ).body.id as string;
+    const revealWith = (user: TestUser, id: string, passphrase?: string) =>
+      reveal(user, id).send(passphrase === undefined ? {} : { passphrase });
+    const recipientRow = async (id: string, user: TestUser) =>
+      (
+        await db
+          .select()
+          .from(secretRecipients)
+          .where(
+            and(
+              eq(secretRecipients.secretId, id),
+              eq(secretRecipients.userId, user.id),
+            ),
+          )
+      )[0]!;
+
+    it('reveals with the right passphrase', async () => {
+      const id = await sendProtected([bob]);
+
+      const res = await revealWith(bob, id, PASSPHRASE).expect(200);
+
+      expect(res.body).toEqual({ text: SECRET_TEXT });
+      await revealWith(bob, id, PASSPHRASE).expect(410);
+    });
+
+    it('asks for the passphrase without counting an attempt', async () => {
+      const id = await sendProtected([bob]);
+
+      const res = await revealWith(bob, id).expect(403);
+
+      expect(res.body).toMatchObject({
+        message: 'This secret needs a passphrase',
+        attemptsLeft: 3,
+      });
+      expect(await recipientRow(id, bob)).toMatchObject({
+        failedAttempts: 0,
+        readAt: null,
+      });
+    });
+
+    it('counts wrong passphrases down, then locks the recipient out', async () => {
+      const id = await sendProtected([bob, carol]);
+
+      const first = await revealWith(bob, id, 'wrong').expect(403);
+      const second = await revealWith(bob, id, 'wrong').expect(403);
+      const third = await revealWith(bob, id, 'wrong').expect(403);
+
+      expect(first.body).toMatchObject({
+        message: 'Wrong passphrase',
+        attemptsLeft: 2,
+      });
+      expect(second.body.attemptsLeft).toBe(1);
+      expect(third.body).toMatchObject({
+        message:
+          'Too many wrong passphrases. This secret is no longer available to you.',
+        attemptsLeft: 0,
+      });
+      expect(await recipientRow(id, bob)).toMatchObject({ failedAttempts: 3 });
+      expect((await recipientRow(id, bob)).readAt).toBeInstanceOf(Date);
+
+      await revealWith(bob, id, PASSPHRASE).expect(410);
+      expect(
+        (await revealWith(carol, id, PASSPHRASE).expect(200)).body.text,
+      ).toBe(SECRET_TEXT);
+    });
+
+    it('purges the secret when the last unread recipient is locked out', async () => {
+      const id = await sendProtected([bob], 1);
+
+      await revealWith(bob, id, 'wrong').expect(403);
+
+      const [secret] = await db
+        .select()
+        .from(secrets)
+        .where(eq(secrets.id, id));
+      expect(secret!.ciphertext).toBeNull();
+      expect(secret!.purgedAt).toBeInstanceOf(Date);
+    });
+
+    it('still reveals after a wrong guess that is under the limit', async () => {
+      const id = await sendProtected([bob]);
+
+      await revealWith(bob, id, 'wrong').expect(403);
+
+      expect(
+        (await revealWith(bob, id, PASSPHRASE).expect(200)).body.text,
+      ).toBe(SECRET_TEXT);
+    });
+
+    it('protects file secrets the same way', async () => {
+      const id = (
+        await send([bob])
+          .attach('file', Buffer.from('data'), 'a.txt')
+          .field('passphrase', PASSPHRASE)
+          .expect(201)
+      ).body.id as string;
+
+      await revealWith(bob, id).expect(403);
+      const res = await revealWith(bob, id, PASSPHRASE).expect(200);
+
+      expect(res.headers['content-disposition']).toMatch(/^attachment;/);
+    });
+
+    it('answers 400 for a passphrase over 128 characters without counting it', async () => {
+      const id = await sendProtected([bob]);
+
+      await revealWith(bob, id, 'x'.repeat(129)).expect(400);
+
+      expect((await recipientRow(id, bob)).failedAttempts).toBe(0);
     });
   });
 });
