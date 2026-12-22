@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { getDrizzleToken } from '@nestjs/drizzle';
 import { Test } from '@nestjs/testing';
+import { getStorageToken, type ThrottlerStorage } from '@nestjs/throttler';
 import { inArray } from 'drizzle-orm';
 import request from 'supertest';
 
@@ -14,10 +15,23 @@ export const TEST_PASSWORD = 'correct horse';
 
 export type TestUser = { id: string; email: string; cookie: string };
 
-export const createTestApp = async () => {
-  const moduleRef = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
+// Every request counts as the first one, so suites that make many requests from one IP aren't rate limited.
+const unlimitedStorage: ThrottlerStorage = {
+  increment: async (_key, ttl) => ({
+    totalHits: 1,
+    timeToExpire: ttl,
+    isBlocked: false,
+    timeToBlockExpire: 0,
+  }),
+};
+
+/** Boots the real app. Rate limits are off unless `rateLimits` is set; test/rate-limits.e2e-spec.ts covers them. */
+export const createTestApp = async ({ rateLimits = false } = {}) => {
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  if (!rateLimits) {
+    builder.overrideProvider(getStorageToken()).useValue(unlimitedStorage);
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication();
   configureApp(app, { appUrl: 'http://localhost:3000' });
   await app.init();

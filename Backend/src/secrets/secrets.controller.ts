@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   NotFoundException,
@@ -14,6 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 
 import { CurrentUser } from '../auth/current-user.js';
@@ -27,6 +29,10 @@ import {
 } from './secrets.schemas.js';
 import { SecretsService } from './secrets.service.js';
 
+export const CREATE_LIMIT_PER_MINUTE = 10;
+export const REVEAL_LIMIT_PER_MINUTE = 20;
+const MINUTE_MS = 60_000;
+
 // Malformed ids get the same 404 as unknown ones.
 const secretIdPipe = new ParseUUIDPipe({
   exceptionFactory: () => new NotFoundException('Secret not found'),
@@ -38,6 +44,7 @@ export class SecretsController {
   constructor(private readonly secrets: SecretsService) {}
 
   @Post()
+  @Throttle({ default: { limit: CREATE_LIMIT_PER_MINUTE, ttl: MINUTE_MS } })
   @UseInterceptors(FileInterceptor('file'))
   create(
     @CurrentUser() user: UserResponse,
@@ -65,8 +72,19 @@ export class SecretsController {
     return this.secrets.metadata(user.id, id);
   }
 
+  @Delete(':id')
+  @HttpCode(204)
+  revoke(
+    @CurrentUser() user: UserResponse,
+    @Param('id', secretIdPipe) id: string,
+  ) {
+    return this.secrets.revoke(user.id, id);
+  }
+
+  // Wrong passphrases are capped per recipient by max_attempts; this caps guessing across many secrets.
   @Post(':id/reveal')
   @HttpCode(200)
+  @Throttle({ default: { limit: REVEAL_LIMIT_PER_MINUTE, ttl: MINUTE_MS } })
   async reveal(
     @CurrentUser() user: UserResponse,
     @Param('id', secretIdPipe) id: string,

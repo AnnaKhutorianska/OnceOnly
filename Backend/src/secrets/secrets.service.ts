@@ -169,6 +169,12 @@ export class SecretsService {
     }));
   }
 
+  async revoke(ownerId: string, secretId: string): Promise<void> {
+    if (!(await this.secrets.revoke(secretId, ownerId))) {
+      throw new NotFoundException('Secret not found');
+    }
+  }
+
   async reveal(
     userId: string,
     secretId: string,

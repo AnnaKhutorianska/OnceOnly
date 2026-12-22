@@ -1,16 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { getDrizzleToken } from '@nestjs/drizzle';
-import { Test } from '@nestjs/testing';
 import { eq, inArray } from 'drizzle-orm';
 import request from 'supertest';
 
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
 import { PasswordService } from '../src/auth/password.service.js';
 import { CryptoService } from '../src/crypto/crypto.service.js';
 import type { Database } from '../src/db/database.module.js';
 import { secretRecipients, secrets, users } from '../src/db/schema.js';
+import { createTestApp } from './helpers.js';
 
 const run = randomUUID().slice(0, 8);
 const emails = {
@@ -32,13 +29,7 @@ describe('POST /api/secrets (e2e)', () => {
   const create = () => api().post('/api/secrets').set('Cookie', cookie);
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleRef.createNestApplication();
-    configureApp(app, { appUrl: 'http://localhost:3000' });
-    await app.init();
-    db = app.get<Database>(getDrizzleToken());
+    ({ app, db } = await createTestApp());
     crypto = app.get(CryptoService);
 
     const register = async (email: string, displayName: string) =>

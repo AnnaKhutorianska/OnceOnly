@@ -9,7 +9,10 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
+  lte,
   notExists,
+  or,
   sql,
 } from 'drizzle-orm';
 
@@ -106,6 +109,58 @@ export class SecretsRepository {
       .innerJoin(users, eq(users.id, secretRecipients.userId))
       .where(inArray(secretRecipients.secretId, secretIds))
       .orderBy(asc(users.email));
+  }
+
+  /** Purges the owner's secret; `false` if they own no such secret. Revoking twice is fine. */
+  async revoke(secretId: string, ownerId: string): Promise<boolean> {
+    const owned = and(eq(secrets.id, secretId), eq(secrets.ownerId, ownerId));
+    const purged = await this.db
+      .update(secrets)
+      .set({ ciphertext: null, purgedAt: sql`now()` })
+      .where(and(owned, isNull(secrets.purgedAt)))
+      .returning({ id: secrets.id });
+    if (purged.length === 1) return true;
+    const [existing] = await this.db
+      .select({ id: secrets.id })
+      .from(secrets)
+      .where(owned);
+    return existing !== undefined;
+  }
+
+  /** Purges secrets that expired or that no recipient can still open, e.g. after the last recipient's account was deleted. */
+  async purgeExpired(): Promise<number> {
+    const purged = await this.db
+      .update(secrets)
+      .set({ ciphertext: null, purgedAt: sql`now()` })
+      .where(
+        and(
+          isNull(secrets.purgedAt),
+          or(
+            lte(secrets.expiresAt, sql`now()`),
+            notExists(
+              this.db
+                .select({ one: sql`1` })
+                .from(secretRecipients)
+                .where(
+                  and(
+                    eq(secretRecipients.secretId, secrets.id),
+                    isNull(secretRecipients.readAt),
+                  ),
+                ),
+            ),
+          ),
+        ),
+      )
+      .returning({ id: secrets.id });
+    return purged.length;
+  }
+
+  async deleteExpiredBefore(cutoff: Date): Promise<number> {
+    const deleted = await this.db
+      .delete(secrets)
+      .where(lt(secrets.expiresAt, cutoff))
+      .returning({ id: secrets.id });
+    return deleted.length;
   }
 
   revealTransaction<T>(work: (reveal: RevealTransaction) => Promise<T>) {

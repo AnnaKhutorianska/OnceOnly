@@ -10,6 +10,7 @@ import type { Env } from '../config/env.js';
 import { CryptoModule } from '../crypto/crypto.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { noStore } from './no-store.middleware.js';
+import { SecretsCleanupService } from './secrets-cleanup.service.js';
 import { SecretsController } from './secrets.controller.js';
 import { SecretsRepository } from './secrets.repository.js';
 import { TEXT_MAX_BYTES } from './secrets.schemas.js';
@@ -37,7 +38,7 @@ const BYTES_PER_MB = 1024 * 1024;
     }),
   ],
   controllers: [SecretsController],
-  providers: [SecretsService, SecretsRepository],
+  providers: [SecretsService, SecretsRepository, SecretsCleanupService],
 })
 export class SecretsModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
