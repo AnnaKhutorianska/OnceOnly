@@ -21,11 +21,14 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { body?: Record<string, unknown> | null },
   ) {
     super(message, options);
     this.name = "ApiError";
+    this.body = options?.body ?? null;
   }
+
+  readonly body: Record<string, unknown> | null;
 }
 
 export const isApiError = (error: unknown): error is ApiError =>
@@ -50,21 +53,26 @@ export const setUnauthorizedHandler = (handler: () => void) => {
   };
 };
 
-const messageFromBody = async (data: unknown): Promise<string | null> => {
+const parseBody = async (
+  data: unknown,
+): Promise<Record<string, unknown> | null> => {
   // Blob downloads (responseType "blob") also receive their error body as a Blob.
   if (data instanceof Blob) {
     try {
-      return await messageFromBody(JSON.parse(await data.text()));
+      return await parseBody(JSON.parse(await data.text()));
     } catch {
       return null;
     }
   }
-  if (data && typeof data === "object" && "message" in data) {
-    const { message } = data;
-    if (Array.isArray(message)) return message.join(", ");
-    if (typeof message === "string") return message;
-  }
-  return null;
+  return data && typeof data === "object" && !Array.isArray(data)
+    ? (data as Record<string, unknown>)
+    : null;
+};
+
+const messageFromBody = (body: Record<string, unknown> | null) => {
+  const message = body?.message;
+  if (Array.isArray(message)) return message.join(", ");
+  return typeof message === "string" ? message : null;
 };
 
 const toApiError = async (error: AxiosError): Promise<ApiError> => {
@@ -85,10 +93,11 @@ const toApiError = async (error: AxiosError): Promise<ApiError> => {
   }
 
   const { status, statusText, data } = error.response;
+  const body = await parseBody(data);
   const message =
-    (await messageFromBody(data)) ??
+    messageFromBody(body) ??
     (statusText || `Request failed with status ${status}`);
-  return new ApiError(status, message, { cause: error });
+  return new ApiError(status, message, { cause: error, body });
 };
 
 http.interceptors.response.use(undefined, async (error: unknown) => {
