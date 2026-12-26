@@ -16,7 +16,7 @@ const CurrentPath = ({ render }: { render: ActivePathRender }) => {
   return render(usePathname());
 };
 
-// usePathname suspends under cacheComponents on routes with unknown dynamic params (e.g. /s/[token]).
+// usePathname suspends under cacheComponents on routes with unknown dynamic params (e.g. /s/[id]).
 const WithActivePath = ({ render }: { render: ActivePathRender }) => {
   return (
     <Suspense fallback={render(null)}>
