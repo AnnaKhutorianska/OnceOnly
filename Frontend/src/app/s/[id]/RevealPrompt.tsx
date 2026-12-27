@@ -6,16 +6,23 @@ import {
   Group,
   Modal,
   Paper,
+  PasswordInput,
   SimpleGrid,
   Stack,
   Text,
   useMantineTheme,
 } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconAlertTriangle, IconEye, IconLock } from "@tabler/icons-react";
-import { useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import {
+  passphraseAttemptsLeft,
   revealSecret,
   type InboxSecret,
   type RevealedSecret,
@@ -34,6 +41,9 @@ const unavailableReasonFor = (error: unknown): UnavailableReason | null => {
   if (error.status === 410) return "gone";
   return null;
 };
+
+const wrongPassphraseMessage = (attemptsLeft: number) =>
+  `Wrong passphrase. ${attemptsLeft} ${attemptsLeft === 1 ? "attempt" : "attempts"} left.`;
 
 const Detail = ({
   label,
@@ -63,19 +73,56 @@ export const RevealPrompt = ({
 }: RevealPromptProps) => {
   const theme = useMantineTheme();
   const isMobile = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`);
-  const [confirmOpened, confirm] = useDisclosure(false);
+  const [confirmOpened, setConfirmOpened] = useState(false);
   const [revealing, setRevealing] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
+  const [passphrase, setPassphrase] = useState("");
+  const [passphraseError, setPassphraseError] = useState<string | null>(null);
 
-  const reveal = async () => {
+  const resetConfirm = () => {
+    setRevealError(null);
+    setPassphrase("");
+    setPassphraseError(null);
+    setConfirmOpened(false);
+  };
+
+  // Next keeps hidden pages mounted: don't leave the dialog open or the passphrase in state.
+  useLayoutEffect(
+    () => () => {
+      setRevealError(null);
+      setPassphrase("");
+      setPassphraseError(null);
+      setConfirmOpened(false);
+    },
+    [],
+  );
+
+  const reveal = async (event: FormEvent) => {
+    event.preventDefault();
+    if (secret.requiresPassphrase && !passphrase) {
+      setPassphraseError("Enter the passphrase");
+      return;
+    }
     setRevealing(true);
     setRevealError(null);
+    setPassphraseError(null);
     try {
-      onRevealed(await revealSecret(secret));
+      onRevealed(
+        await revealSecret(
+          secret,
+          secret.requiresPassphrase ? passphrase : undefined,
+        ),
+      );
     } catch (error) {
       const reason = unavailableReasonFor(error);
+      const attemptsLeft = passphraseAttemptsLeft(error);
       if (reason) {
         onUnavailable(reason);
+      } else if (attemptsLeft === 0) {
+        onUnavailable("locked");
+      } else if (attemptsLeft !== null) {
+        setPassphrase("");
+        setPassphraseError(wrongPassphraseMessage(attemptsLeft));
       } else {
         setRevealError(formErrorMessage(error));
       }
@@ -85,9 +132,7 @@ export const RevealPrompt = ({
   };
 
   const closeConfirm = () => {
-    if (revealing) return;
-    setRevealError(null);
-    confirm.close();
+    if (!revealing) resetConfirm();
   };
 
   return (
@@ -117,13 +162,14 @@ export const RevealPrompt = ({
 
       {secret.requiresPassphrase && (
         <Alert variant="light" icon={<IconLock size={18} />}>
-          The sender protected this secret with a passphrase.
+          The sender protected this secret with a passphrase. You&apos;ll need
+          it to reveal the secret.
         </Alert>
       )}
 
       <Button
         leftSection={<IconEye size={18} />}
-        onClick={confirm.open}
+        onClick={() => setConfirmOpened(true)}
         w={{ base: "100%", sm: "auto" }}
         style={{ alignSelf: "flex-start" }}
       >
@@ -140,42 +186,59 @@ export const RevealPrompt = ({
         closeOnEscape={!revealing}
         withCloseButton={!revealing}
       >
-        <Stack>
-          <Text>
-            You can see it only once. When you reveal it, it&apos;s removed from
-            your inbox and can&apos;t be opened again.
-          </Text>
-          <Text c="dimmed" size="sm">
-            Make sure you&apos;re ready to copy or save it.
-          </Text>
-          {revealError && (
-            <Alert
-              color="red"
-              variant="light"
-              icon={<IconAlertTriangle size={18} />}
-              role="alert"
-            >
-              {revealError}
-            </Alert>
-          )}
-          <Group justify="flex-end" gap="sm" grow={isMobile}>
-            <Button
-              variant="default"
-              onClick={closeConfirm}
-              disabled={revealing}
-              data-autofocus
-            >
-              Cancel
-            </Button>
-            <Button
-              leftSection={<IconEye size={18} />}
-              onClick={() => void reveal()}
-              loading={revealing}
-            >
-              Reveal now
-            </Button>
-          </Group>
-        </Stack>
+        <form onSubmit={reveal} noValidate>
+          <Stack>
+            <Text>
+              You can see it only once. When you reveal it, it&apos;s removed
+              from your inbox and can&apos;t be opened again.
+            </Text>
+            <Text c="dimmed" size="sm">
+              Make sure you&apos;re ready to copy or save it.
+            </Text>
+            {secret.requiresPassphrase && (
+              <PasswordInput
+                label="Passphrase"
+                description="Ask the sender if you don't have it. Too many wrong tries lock the secret."
+                autoComplete="off"
+                value={passphrase}
+                onChange={(event) => {
+                  setPassphrase(event.currentTarget.value);
+                  setPassphraseError(null);
+                }}
+                error={passphraseError}
+                disabled={revealing}
+                data-autofocus
+              />
+            )}
+            {revealError && (
+              <Alert
+                color="red"
+                variant="light"
+                icon={<IconAlertTriangle size={18} />}
+                role="alert"
+              >
+                {revealError}
+              </Alert>
+            )}
+            <Group justify="flex-end" gap="sm" grow={isMobile}>
+              <Button
+                variant="default"
+                onClick={closeConfirm}
+                disabled={revealing}
+                data-autofocus={secret.requiresPassphrase ? undefined : true}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                leftSection={<IconEye size={18} />}
+                loading={revealing}
+              >
+                Reveal now
+              </Button>
+            </Group>
+          </Stack>
+        </form>
       </Modal>
     </Stack>
   );

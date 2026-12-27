@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  Alert,
   Box,
-  Button,
   Center,
   Loader,
   Stack,
@@ -11,10 +9,11 @@ import {
   ThemeIcon,
   Title,
 } from "@mantine/core";
-import { IconAlertTriangle, IconInbox } from "@tabler/icons-react";
+import { IconInbox } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 
 import { getInbox, type InboxSecret } from "@/api/secrets";
+import { LoadError } from "@/components/LoadError";
 import { formErrorMessage } from "@/lib/form-error";
 
 import { InboxCards } from "./InboxCards";
@@ -83,20 +82,11 @@ export const InboxList = () => {
 
   if (state.status === "error") {
     return (
-      <Alert
-        color="red"
-        variant="light"
-        icon={<IconAlertTriangle size={18} />}
+      <LoadError
         title="Couldn't load your inbox"
-        role="alert"
-      >
-        <Stack gap="sm" align="flex-start">
-          <Text size="sm">{state.message}</Text>
-          <Button size="xs" variant="light" color="red" onClick={retry}>
-            Try again
-          </Button>
-        </Stack>
-      </Alert>
+        message={state.message}
+        onRetry={retry}
+      />
     );
   }
 

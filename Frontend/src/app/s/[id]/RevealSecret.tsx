@@ -1,18 +1,20 @@
 "use client";
 
-import { Alert, Button, Center, Loader, Stack, Text } from "@mantine/core";
-import { IconAlertTriangle } from "@tabler/icons-react";
+import { Alert, Center, Loader } from "@mantine/core";
+import { IconCircleCheck } from "@tabler/icons-react";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import {
   getSecret,
   type InboxSecret,
   type RevealedSecret,
 } from "@/api/secrets";
+import { LoadError } from "@/components/LoadError";
 import { PageCard } from "@/components/PageCard";
 import { isApiError } from "@/lib/api";
 import { formErrorMessage } from "@/lib/form-error";
+import { saveFile } from "@/lib/save-file";
 
 import { RevealedSecretView } from "./RevealedSecretView";
 import { RevealPrompt } from "./RevealPrompt";
@@ -38,17 +40,31 @@ export const RevealSecret = () => {
       },
       (error: unknown) => {
         if (!active) return;
-        setState(
-          isApiError(error) && error.status === 404
-            ? { status: "unavailable", reason: "not-found" }
-            : { status: "error", message: formErrorMessage(error) },
-        );
+        setState((current) => {
+          if (!isApiError(error) || error.status !== 404) {
+            return { status: "error", message: formErrorMessage(error) };
+          }
+          return current.status === "unavailable"
+            ? current
+            : { status: "unavailable", reason: "not-found" };
+        });
       },
     );
     return () => {
       active = false;
     };
   }, [id, attempt]);
+
+  // Next keeps a page mounted but hidden after navigation, so Back would show the secret again.
+  useLayoutEffect(
+    () => () =>
+      setState((current) =>
+        current.status === "revealed"
+          ? { status: "unavailable", reason: "gone" }
+          : current,
+      ),
+    [],
+  );
 
   const retry = () => {
     setState({ status: "loading" });
@@ -64,20 +80,11 @@ export const RevealSecret = () => {
       );
     case "error":
       return (
-        <Alert
-          color="red"
-          variant="light"
-          icon={<IconAlertTriangle size={18} />}
+        <LoadError
           title="Couldn't load this secret"
-          role="alert"
-        >
-          <Stack gap="sm" align="flex-start">
-            <Text size="sm">{state.message}</Text>
-            <Button size="xs" variant="light" color="red" onClick={retry}>
-              Try again
-            </Button>
-          </Stack>
-        </Alert>
+          message={state.message}
+          onRetry={retry}
+        />
       );
     case "unavailable":
       return <SecretUnavailable reason={state.reason} />;
@@ -89,9 +96,10 @@ export const RevealSecret = () => {
         >
           <RevealPrompt
             secret={state.secret}
-            onRevealed={(result) =>
-              setState({ status: "revealed", secret: state.secret, result })
-            }
+            onRevealed={(result) => {
+              if (result.kind === "file") saveFile(result);
+              setState({ status: "revealed", secret: state.secret, result });
+            }}
             onUnavailable={(reason) =>
               setState({ status: "unavailable", reason })
             }
@@ -101,6 +109,15 @@ export const RevealSecret = () => {
     case "revealed":
       return (
         <PageCard title="Your secret">
+          <Alert
+            color="teal"
+            variant="light"
+            icon={<IconCircleCheck size={18} />}
+            title="Removed from your inbox"
+          >
+            This was your only view. Copy or save it now: once you leave this
+            page, it&apos;s gone.
+          </Alert>
           <RevealedSecretView result={state.result} />
         </PageCard>
       );

@@ -1,10 +1,15 @@
 import { Button, Stack, Text, ThemeIcon, Title } from "@mantine/core";
-import { IconClockX, IconFlame, IconLockX } from "@tabler/icons-react";
+import {
+  IconClockX,
+  IconFlame,
+  IconLockX,
+  IconShieldX,
+} from "@tabler/icons-react";
 import Link from "next/link";
 
 import { PageCard } from "@/components/PageCard";
 
-export type UnavailableReason = "not-found" | "gone" | "expired";
+export type UnavailableReason = "not-found" | "gone" | "expired" | "locked";
 
 const content = {
   "not-found": {
@@ -21,6 +26,11 @@ const content = {
     Icon: IconClockX,
     title: "This secret has expired",
     text: "It expired before you opened it. Ask the sender to share it again.",
+  },
+  locked: {
+    Icon: IconShieldX,
+    title: "This secret is locked",
+    text: "Too many wrong passphrases. It's no longer available to you. Ask the sender to share it again.",
   },
 } satisfies Record<UnavailableReason, object>;
 
