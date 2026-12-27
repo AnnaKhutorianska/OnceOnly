@@ -18,6 +18,7 @@ import { getSent, type SentSecret } from "@/api/secrets";
 import { LoadError } from "@/components/LoadError";
 import { formErrorMessage } from "@/lib/form-error";
 
+import { RevokeModal } from "./RevokeModal";
 import { SentCards } from "./SentCards";
 import { SentTable } from "./SentTable";
 
@@ -59,6 +60,7 @@ const EmptySent = () => (
 export const SentList = () => {
   const [state, setState] = useState<SentState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [revoking, setRevoking] = useState<SentSecret | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +96,12 @@ export const SentList = () => {
         : current,
     );
 
+  const finishRevoke = () => {
+    if (revoking) markExpired(revoking.id);
+    setRevoking(null);
+    setAttempt((count) => count + 1);
+  };
+
   if (state.status === "loading") {
     return (
       <Center py="xl">
@@ -117,11 +125,24 @@ export const SentList = () => {
   return (
     <>
       <Box visibleFrom="sm">
-        <SentTable secrets={state.secrets} onExpire={markExpired} />
+        <SentTable
+          secrets={state.secrets}
+          onExpire={markExpired}
+          onRevoke={setRevoking}
+        />
       </Box>
       <Box hiddenFrom="sm">
-        <SentCards secrets={state.secrets} onExpire={markExpired} />
+        <SentCards
+          secrets={state.secrets}
+          onExpire={markExpired}
+          onRevoke={setRevoking}
+        />
       </Box>
+      <RevokeModal
+        secret={revoking}
+        onClose={() => setRevoking(null)}
+        onRevoked={finishRevoke}
+      />
     </>
   );
 };

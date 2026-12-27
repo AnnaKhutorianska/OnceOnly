@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Button,
   Collapse,
   Group,
   Paper,
@@ -16,6 +17,7 @@ import { SecretTitle } from "@/components/SecretTitle";
 import { formatDateTime } from "@/lib/format-date";
 
 import { RecipientList } from "./RecipientList";
+import { hasPendingRecipients } from "./sent-status";
 import { SentExpiry } from "./SentExpiry";
 
 const STATUS_ORDER: RecipientStatus[] = ["pending", "read", "expired"];
@@ -32,9 +34,10 @@ const statusSummary = (recipients: SentSecret["recipients"]) =>
 type SentCardProps = {
   secret: SentSecret;
   onExpire: () => void;
+  onRevoke: () => void;
 };
 
-const SentCard = ({ secret, onExpire }: SentCardProps) => {
+const SentCard = ({ secret, onExpire, onRevoke }: SentCardProps) => {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const count = secret.recipients.length;
@@ -77,6 +80,11 @@ const SentCard = ({ secret, onExpire }: SentCardProps) => {
         <Collapse expanded={expanded} id={listId}>
           <RecipientList recipients={secret.recipients} />
         </Collapse>
+        {hasPendingRecipients(secret) && (
+          <Button variant="light" color="red" fullWidth onClick={onRevoke}>
+            Revoke
+          </Button>
+        )}
       </Stack>
     </Paper>
   );
@@ -85,9 +93,10 @@ const SentCard = ({ secret, onExpire }: SentCardProps) => {
 type SentViewProps = {
   secrets: SentSecret[];
   onExpire: (id: string) => void;
+  onRevoke: (secret: SentSecret) => void;
 };
 
-export const SentCards = ({ secrets, onExpire }: SentViewProps) => {
+export const SentCards = ({ secrets, onExpire, onRevoke }: SentViewProps) => {
   return (
     <Stack gap="sm">
       {secrets.map((secret) => (
@@ -95,6 +104,7 @@ export const SentCards = ({ secrets, onExpire }: SentViewProps) => {
           key={secret.id}
           secret={secret}
           onExpire={() => onExpire(secret.id)}
+          onRevoke={() => onRevoke(secret)}
         />
       ))}
     </Stack>
